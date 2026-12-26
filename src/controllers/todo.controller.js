@@ -8,7 +8,11 @@ import { Todo } from "../models/todo.model.js";
  */
 export async function createTodo(req, res, next) {
   try {
-    // Your code here
+    const data = req.body;
+
+    const todo = await Todo.create(data);
+
+    return res.status(201).json(todo);
   } catch (error) {
     next(error);
   }
@@ -22,7 +26,46 @@ export async function createTodo(req, res, next) {
  */
 export async function listTodos(req, res, next) {
   try {
-    // Your code here
+    const { page = 1, limit = 10, completed, priority, search } = req.query;
+
+    const currentPage = Math.max(1, Number(page) || 1);
+    const pageLimit = Math.max(1, Number(limit) || 10);
+
+    const skip = (currentPage - 1) * pageLimit;
+
+    const filters = {};
+
+    if (completed !== undefined) {
+      filters.completed = completed === "true";
+    }
+
+    if (priority) {
+      filters.priority = priority;
+    }
+
+    if (search) {
+      filters.title = {
+        $regex: search,
+        $options: "i",
+      };
+    }
+
+    const [todos, total] = await Promise.all([
+      Todo.find(filters).sort({ createdAt: -1 }).skip(skip).limit(pageLimit),
+      Todo.countDocuments(filters),
+    ]);
+
+    const pages = Math.ceil(total / pageLimit);
+
+    return res.status(200).json({
+      data: todos,
+      meta: {
+        total,
+        page: currentPage,
+        limit: pageLimit,
+        pages,
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -34,7 +77,19 @@ export async function listTodos(req, res, next) {
  */
 export async function getTodo(req, res, next) {
   try {
-    // Your code here
+    const id = req.params.id;
+
+    const todo = await Todo.findById(id);
+
+    if (!todo) {
+      return res.status(404).json({
+        error: {
+          message: "todo not found",
+        },
+      });
+    }
+
+    return res.status(200).json(todo);
   } catch (error) {
     next(error);
   }
@@ -47,7 +102,28 @@ export async function getTodo(req, res, next) {
  */
 export async function updateTodo(req, res, next) {
   try {
-    // Your code here
+    const id = req.params.id;
+    const data = req.body;
+
+    const todo = await Todo.findByIdAndUpdate(
+      id,
+      {
+        $set: data,
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    if (!todo)
+      return res.status(404).json({
+        error: {
+          message: "Todo not found",
+        },
+      });
+
+    return res.status(200).json(todo);
   } catch (error) {
     next(error);
   }
@@ -60,7 +136,22 @@ export async function updateTodo(req, res, next) {
  */
 export async function toggleTodo(req, res, next) {
   try {
-    // Your code here
+    const id = req.params.id;
+
+    const todo = await Todo.findById(id);
+
+    if (!todo)
+      return res.status(404).json({
+        error: {
+          message: "todo not found",
+        },
+      });
+
+    todo.completed = !todo.completed;
+
+    await todo.save();
+
+    return res.status(200).json(todo);
   } catch (error) {
     next(error);
   }
@@ -73,7 +164,18 @@ export async function toggleTodo(req, res, next) {
  */
 export async function deleteTodo(req, res, next) {
   try {
-    // Your code here
+    const id = req.params.id;
+
+    const todo = await Todo.findByIdAndDelete(id);
+
+    if (!todo)
+      return res.status(404).json({
+        error: {
+          message: "todo not found",
+        },
+      });
+
+    return res.status(204).send();
   } catch (error) {
     next(error);
   }

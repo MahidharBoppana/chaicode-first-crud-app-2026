@@ -23,5 +23,14 @@ const router = express.Router();
  */
 
 // Your routes here
+router.route("/").post(createTodo).get(listTodos);
+
+router
+  .route("/:id")
+  .get(validateObjectId, getTodo)
+  .patch(validateObjectId, updateTodo)
+  .delete(validateObjectId, deleteTodo);
+
+router.route("/:id/toggle").patch(validateObjectId, toggleTodo);
 
 export default router;
